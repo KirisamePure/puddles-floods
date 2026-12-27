@@ -33,6 +33,13 @@ public class ConfigManager {
             config = getDefaultConfig();
             save();
         }
+        if (config != null && config.configVersion == 0) {
+            // v1 lowered the default puddle density. Keep everything the user changed themselves
+            if (config.rainLevel == 90) config.rainLevel = getDefaultConfig().rainLevel;
+            if (config.stormLevel == 130) config.stormLevel = getDefaultConfig().stormLevel;
+            config.configVersion = 1;
+            save();
+        }
         if (config == null || config.configVersion < getDefaultConfig().configVersion) {
             PuddleFlood.LOGGER.info("Overwriting old config file");
             config = getDefaultConfig();

@@ -2,13 +2,16 @@ package pigcart.puddleflood;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Position;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import pigcart.puddleflood.duck.BlockTickDuck;
 
@@ -29,49 +32,93 @@ public class ClientBlockPlacementUtil extends BlockPlacementUtil {
         }
     }
 
-    public static BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+    /// Positions sampled per visited chunk. Every changed block makes its section re-mesh, so samples
+    /// are saved up and spent on one chunk at a time instead of being scattered over many chunks.
+    private static final int BATCH_SIZE = 32;
+    /// How far from the player indoor puddles (from drips, potions etc.) are evaporated
+    private static final int INDOOR_RANGE = 32;
+
+    private static final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+    private static int pendingCollection = 0;
+    private static int pendingEvaporation = 0;
 
     public static void tick(Level level) {
         if (level.isRaining()) {
-            for (int i = 0; i < config.collectionSpeed; i++) {
-                final BlockState state = getRandomHeightmapPos(level, pos);
-                if (!state.is(PUDDLE_BLOCK) && VersionUtil.getPrecipitationAt(level, pos) == Biome.Precipitation.RAIN) {
-                    if (hasRainPuddle(level, pos) || canFlood(level, pos)) {
-                        level.setBlock(pos, PUDDLE_BLOCK.getStateAt(pos, level), 0);
-                    }
-                }
+            pendingEvaporation = 0;
+            pendingCollection += Math.max(0, config.collectionSpeed);
+            for (; pendingCollection >= BATCH_SIZE; pendingCollection -= BATCH_SIZE) {
+                collectInRandomChunk(level);
             }
         } else {
-            for (int i = 0; i < config.evaporationSpeed; i++) {
-                ((BlockTickDuck) getRandomHeightmapPos(level, pos)).puddleflood_clientRandomTick(level, pos);
-                ((BlockTickDuck) getRandomPosition(level, pos, 32)).puddleflood_clientRandomTick(level, pos);
+            pendingCollection = 0;
+            pendingEvaporation += Math.max(0, config.evaporationSpeed);
+            for (; pendingEvaporation >= BATCH_SIZE; pendingEvaporation -= BATCH_SIZE) {
+                evaporateInRandomChunk(level);
+                evaporateInRandomSection(level);
             }
         }
     }
 
-    public static BlockState getRandomHeightmapPos(Level level, BlockPos.MutableBlockPos destination) {
-        Position cameraPos = net.minecraft.client.Minecraft.getInstance().player.position();
-        int x = (int) level.random.triangle(cameraPos.x(), config.range);
-        int z = (int) level.random.triangle(cameraPos.z(), config.range);
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-        destination.set(x, y, z);
-        return level.getBlockState(destination);
+    private static void collectInRandomChunk(Level level) {
+        Position center = net.minecraft.client.Minecraft.getInstance().player.position();
+        int chunkX = randomSectionCoord(level, center.x(), config.range);
+        int chunkZ = randomSectionCoord(level, center.z(), config.range);
+        if (!level.hasChunk(chunkX, chunkZ)) return;
+        for (int i = 0; i < BATCH_SIZE; i++) {
+            if (moveToRandomSurface(level, chunkX, chunkZ).isAir() && shouldCollectAt(level, pos)) {
+                level.setBlock(pos, PUDDLE_BLOCK.getStateAt(pos, level), 0);
+            }
+        }
     }
 
-    public static BlockState getRandomPosition(Level level, BlockPos.MutableBlockPos destination, int range) {
-        Position cameraPos = net.minecraft.client.Minecraft.getInstance().player.position();
-        int x = (int) level.random.triangle(cameraPos.x(), range);
-        int z = (int) level.random.triangle(cameraPos.z(), range);
-        int y = (int) level.random.triangle(cameraPos.y(), range);
-        destination.set(x, y, z);
-        return level.getBlockState(destination);
+    private static void evaporateInRandomChunk(Level level) {
+        Position center = net.minecraft.client.Minecraft.getInstance().player.position();
+        int chunkX = randomSectionCoord(level, center.x(), config.range);
+        int chunkZ = randomSectionCoord(level, center.z(), config.range);
+        if (!level.hasChunk(chunkX, chunkZ)) return;
+        for (int i = 0; i < BATCH_SIZE; i++) {
+            ((BlockTickDuck) moveToRandomSurface(level, chunkX, chunkZ)).puddleflood_clientRandomTick(level, pos);
+        }
     }
 
-    public static boolean hasRainPuddle(Level level, BlockPos pos) {
-        return config.doRainPuddles
-                && isHighestBlock(level, pos)
-                && withinPuddleThreshold(level, pos)
-                && isUnobstructedFlatSurface(level, pos);
+    private static void evaporateInRandomSection(Level level) {
+        Position center = net.minecraft.client.Minecraft.getInstance().player.position();
+        int sectionX = randomSectionCoord(level, center.x(), INDOOR_RANGE);
+        int sectionY = randomSectionCoord(level, center.y(), INDOOR_RANGE);
+        int sectionZ = randomSectionCoord(level, center.z(), INDOOR_RANGE);
+        int minY = sectionY << 4;
+        if (level.isOutsideBuildHeight(minY) || !level.hasChunk(sectionX, sectionZ)) return;
+        LevelChunk chunk = level.getChunk(sectionX, sectionZ);
+        // only checks the section's palette, so sections without puddles cost next to nothing
+        if (!chunk.getSection(chunk.getSectionIndex(minY)).maybeHas(state -> state.is(PUDDLE_BLOCK))) return;
+        for (int i = 0; i < BATCH_SIZE; i++) {
+            pos.set((sectionX << 4) + level.random.nextInt(16),
+                    minY + level.random.nextInt(16),
+                    (sectionZ << 4) + level.random.nextInt(16));
+            ((BlockTickDuck) level.getBlockState(pos)).puddleflood_clientRandomTick(level, pos);
+        }
+    }
+
+    private static int randomSectionCoord(Level level, double center, int range) {
+        return Mth.floor(level.random.triangle(center, range)) >> 4;
+    }
+
+    /// moves `pos` to just above the highest block of a random column in the chunk
+    private static BlockState moveToRandomSurface(Level level, int chunkX, int chunkZ) {
+        int x = (chunkX << 4) + level.random.nextInt(16);
+        int z = (chunkZ << 4) + level.random.nextInt(16);
+        pos.set(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+        return level.getBlockState(pos);
+    }
+
+    /// expects an air block on top of the heightmap. Ordered so the biome lookup comes after the cheap checks
+    private static boolean shouldCollectAt(Level level, BlockPos pos) {
+        boolean rainPuddle = config.doRainPuddles && withinPuddleThreshold(level, pos);
+        if (!rainPuddle && !(config.doFloods && pos.getY() == level.getSeaLevel())) return false;
+        if (!isFlatSurface(level, pos)) return false;
+        Holder<Biome> biome = level.getBiome(pos);
+        return VersionUtil.getPrecipitationAt(level, biome, pos) == Biome.Precipitation.RAIN
+                && (rainPuddle || !biome.is(Biomes.BEACH));
     }
 
     public static boolean withinPuddleThreshold(Level level, BlockPos pos) {

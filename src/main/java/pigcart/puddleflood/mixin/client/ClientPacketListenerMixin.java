@@ -14,8 +14,13 @@ public class ClientPacketListenerMixin {
 
     @Inject(method = "handleBlockUpdate", at = @At("HEAD"), cancellable = true)
     public void suppressPuddleRemoval(ClientboundBlockUpdatePacket packet, CallbackInfo ci) {
-        if (packet.getBlockState().isAir()
-                && Minecraft.getInstance().level.getBlockState(packet.getPos()).is(PuddleFlood.PUDDLE_BLOCK)
+        // packets are first handled on the network thread, then again on the main thread.
+        // the level may only be read from the latter
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.isSameThread()
+                && packet.getBlockState().isAir()
+                && minecraft.level != null
+                && minecraft.level.getBlockState(packet.getPos()).is(PuddleFlood.PUDDLE_BLOCK)
         ) {
             ci.cancel();
         }

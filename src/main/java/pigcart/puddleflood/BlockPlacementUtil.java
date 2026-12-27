@@ -6,7 +6,6 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.Fluids;
 
 import static pigcart.puddleflood.config.ConfigManager.config;
@@ -18,11 +17,6 @@ public class BlockPlacementUtil {
                 && blockPos.getY() == level.getSeaLevel()
                 && !level.getBiome(blockPos).is(Biomes.BEACH)
                 && isUnobstructedFlatSurface(level, blockPos);
-    }
-
-    public static boolean isHighestBlock(Level level, BlockPos blockPos) {
-        final BlockPos heightmapPos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, blockPos);
-        return (heightmapPos.getY() <= blockPos.getY());
     }
 
     public static boolean isUnobstructedFlatSurface(Level level, BlockPos blockPos) {

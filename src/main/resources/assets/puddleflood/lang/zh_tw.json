@@ -16,6 +16,6 @@
   "puddleflood.range": "積聚範圍",
   "puddleflood.collectionSpeed": "積聚速度",
   "puddleflood.evaporationSpeed": "蒸發速度",
-  "puddleflood.rainLevel": "積水在降雨期間的覆蓋範圍",
-  "puddleflood.stormLevel": "積水在雷雨期間的覆蓋範圍"
+  "puddleflood.rainLevel": "降雨時積水密度",
+  "puddleflood.stormLevel": "雷雨時積水密度"
 }

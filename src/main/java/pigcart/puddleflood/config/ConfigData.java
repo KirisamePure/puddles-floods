@@ -5,7 +5,7 @@ import pigcart.puddleflood.config.gui.Annotations.*;
 
 
 public class ConfigData {
-    @NoGUI public byte configVersion = 0;
+    @NoGUI public byte configVersion = 1;
 
     @OnChange(ReloadShaders.class)
     @OnlyEditableIf(ShadersEnabled.class)
@@ -29,7 +29,7 @@ public class ConfigData {
     public int evaporationSpeed = 8;
 
     @Slider(min = 1, max = 255, step = 1)
-    public int rainLevel = 90;
+    public int rainLevel = 80;
     @Slider(min = 1, max = 255, step = 1)
-    public int stormLevel = 130;
+    public int stormLevel = 105;
 }

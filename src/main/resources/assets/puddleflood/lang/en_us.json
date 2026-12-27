@@ -17,6 +17,6 @@
   "puddleflood.range": "Collection range",
   "puddleflood.collectionSpeed": "Collection speed",
   "puddleflood.evaporationSpeed": "Evaporation speed",
-  "puddleflood.rainLevel": "Coverage during rain",
-  "puddleflood.stormLevel": "Coverage during storms"
+  "puddleflood.rainLevel": "Puddle density during rain",
+  "puddleflood.stormLevel": "Puddle density during storms"
 }
