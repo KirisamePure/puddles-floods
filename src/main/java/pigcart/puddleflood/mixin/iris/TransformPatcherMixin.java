@@ -3,10 +3,12 @@ package pigcart.puddleflood.mixin.iris;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 //? >=1.21.9 <1.21.11 {
-/*import net.irisshaders.iris.Iris;
+/*import com.llamalad7.mixinextras.sugar.Local;
+import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.shaderpack.materialmap.BlockEntry;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import pigcart.puddleflood.PuddleFlood;
 import pigcart.puddleflood.StillPuddleShader;
 
 import java.util.List;
@@ -23,7 +25,7 @@ public class TransformPatcherMixin {
     //? >=1.21.9 <1.21.11 {
     /*// strings are name, vertex, geometry, tessControl, tessEval, fragment
     @ModifyVariable(method = "patchSodium", at = @At("HEAD"), argsOnly = true, ordinal = 1, remap = false)
-    private static String puddleflood$keepPuddlesStill(String vertex) {
+    private static String puddleflood$keepPuddlesStill(String vertex, @Local(argsOnly = true, ordinal = 0) String name) {
         if (vertex == null || !config.useShaderpackWater) return vertex;
         List<Integer> materials = Iris.getCurrentPack().map(pack -> pack.getIdMap().getBlockProperties()
                 .int2ObjectEntrySet().stream()
@@ -31,7 +33,13 @@ public class TransformPatcherMixin {
                 .map(entry -> entry.getIntKey())
                 .toList()
         ).orElse(List.of());
-        return StillPuddleShader.patch(vertex, materials);
+        String patched = StillPuddleShader.patch(vertex, materials);
+        if (!patched.equals(vertex)) {
+            PuddleFlood.LOGGER.info("Keeping puddles still in shader '{}' (water material {})", name, materials);
+        } else if (!materials.isEmpty() && vertex.contains("mc_Entity")) {
+            PuddleFlood.LOGGER.warn("Couldn't keep puddles still in shader '{}', they may move with the waves", name);
+        }
+        return patched;
     }
 
     @org.spongepowered.asm.mixin.Unique

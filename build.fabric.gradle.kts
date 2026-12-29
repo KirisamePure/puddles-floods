@@ -26,6 +26,9 @@ tasks.named<ProcessResources>("processResources") {
         this["BreakingBlockEffectMixin"    ] = if (sc.current.parsed  < "26.1") "\"client.BreakingBlockEffectMixin\"," else ""
     }
 
+    // otherwise a changed version is not picked up by incremental builds
+    inputs.properties(props)
+
     filesMatching(listOf("fabric.mod.json", "${prop("mod.id")}.mixins.json")) {
         expand(props)
     }
