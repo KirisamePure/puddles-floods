@@ -9,6 +9,7 @@ This scheme reflects the general scale of changes without making specific promis
 # Unreleased
 - puddles now form and evaporate one chunk at a time, greatly reducing chunk rebuilds
 - lowered default puddle density (rain 90 -> 80, storms 130 -> 105). Untouched old defaults are migrated
+- fixed shader water and Waves moving puddles through the ground, puddles still look like shader water (1.21.9/1.21.10)
 - fixed the client level being read from the network thread
 - fewer block lookups when meshing water (1.21.9/1.21.10) and when drips land
 

@@ -24,7 +24,8 @@
     "client.ClientPacketListenerMixin",
     "client.DripParticleMixin",
     "client.LiquidBlockRendererMixin",
-    "iris.IdMapMixin"
+    "iris.IdMapMixin",
+    "iris.TransformPatcherMixin"
   ],
   "refmap": "puddleflood.refmap.json"
 }
